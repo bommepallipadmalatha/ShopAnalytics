@@ -1,0 +1,306 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopAnalytics Dashboard</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6fb;
+            color: #222;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 22px 35px;
+        }
+
+        header h1 {
+            font-size: 26px;
+        }
+
+        header p {
+            margin-top: 6px;
+            color: #cbd5e1;
+        }
+
+        .container {
+            padding: 30px;
+            max-width: 1300px;
+            margin: auto;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #00000010;
+        }
+
+        .card p {
+            color: #64748b;
+            margin-bottom: 12px;
+        }
+
+        .card h2 {
+            font-size: 27px;
+            color: #172554;
+        }
+
+        .section {
+            background: white;
+            padding: 25px;
+            margin-top: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #00000010;
+        }
+
+        .charts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 13px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        th {
+            background: #eff6ff;
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: #64748b;
+        }
+
+        #status {
+            margin-top: 15px;
+            color: #64748b;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>ShopAnalytics</h1>
+    <p>E-Commerce Sales Analytics Dashboard</p>
+</header>
+
+<div class="container">
+
+    <h2>Sales Overview</h2>
+    <p id="status">Loading dashboard data...</p>
+
+    <div class="cards">
+
+        <div class="card">
+            <p>Total Revenue</p>
+            <h2 id="revenue">₹0</h2>
+        </div>
+
+        <div class="card">
+            <p>Total Orders</p>
+            <h2 id="orders">0</h2>
+        </div>
+
+        <div class="card">
+            <p>Quantity Sold</p>
+            <h2 id="quantity">0</h2>
+        </div>
+
+        <div class="card">
+            <p>Total Customers</p>
+            <h2 id="customers">0</h2>
+        </div>
+
+    </div>
+
+    <div class="section">
+        <h2>Product Sales</h2>
+        <div class="charts">
+            <div>
+                <canvas id="productChart"></canvas>
+            </div>
+            <div>
+                <canvas id="revenueChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>Customer Sales</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Customer</th>
+                    <th>City</th>
+                    <th>Total Revenue</th>
+                </tr>
+            </thead>
+            <tbody id="customerTable"></tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>Product Details</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Quantity</th>
+                    <th>Revenue</th>
+                </tr>
+            </thead>
+            <tbody id="productTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<footer>
+    ShopAnalytics | E-Commerce Sales Analytics Platform
+</footer>
+
+<script>
+async function loadDashboard() {
+    try {
+        const [summaryResponse, productResponse, customerResponse] =
+            await Promise.all([
+                fetch("/analytics/summary"),
+                fetch("/analytics/products"),
+                fetch("/analytics/customers")
+            ]);
+
+        if (!summaryResponse.ok ||
+            !productResponse.ok ||
+            !customerResponse.ok) {
+            throw new Error("API request failed");
+        }
+
+        const summary = await summaryResponse.json();
+        const products = await productResponse.json();
+        const customers = await customerResponse.json();
+
+        document.getElementById("revenue").textContent =
+            "₹" + Number(summary.total_revenue).toLocaleString("en-IN");
+
+        document.getElementById("orders").textContent =
+            summary.total_orders;
+
+        document.getElementById("quantity").textContent =
+            summary.total_quantity;
+
+        document.getElementById("customers").textContent =
+            customers.length;
+
+        document.getElementById("status").textContent =
+            "Dashboard data loaded successfully.";
+
+        document.getElementById("customerTable").innerHTML =
+            customers.map(c => `
+                <tr>
+                    <td>${c.name}</td>
+                    <td>${c.city}</td>
+                    <td>₹${Number(c.total_revenue).toLocaleString("en-IN")}</td>
+                </tr>
+            `).join("");
+
+        document.getElementById("productTable").innerHTML =
+            products.map(p => `
+                <tr>
+                    <td>${p.product_name}</td>
+                    <td>${p.total_quantity}</td>
+                    <td>₹${Number(p.total_revenue).toLocaleString("en-IN")}</td>
+                </tr>
+            `).join("");
+
+        new Chart(document.getElementById("productChart"), {
+            type: "bar",
+            data: {
+                labels: products.map(p => p.product_name),
+                datasets: [{
+                    label: "Quantity Sold",
+                    data: products.map(p => p.total_quantity),
+                    backgroundColor: "#3b82f6"
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: "Product Quantity"
+                    }
+                }
+            }
+        });
+
+        new Chart(document.getElementById("revenueChart"), {
+            type: "doughnut",
+            data: {
+                labels: products.map(p => p.product_name),
+                datasets: [{
+                    label: "Revenue",
+                    data: products.map(p => p.total_revenue),
+                    backgroundColor: [
+                        "#2563eb",
+                        "#16a34a",
+                        "#f59e0b",
+                        "#9333ea"
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: "Revenue by Product"
+                    }
+                }
+            }
+        });
+
+    } catch (error) {
+        document.getElementById("status").textContent =
+            "Unable to load dashboard. Check the API server.";
+        console.error(error);
+    }
+}
+
+loadDashboard();
+</script>
+
+</body>
+</html>
